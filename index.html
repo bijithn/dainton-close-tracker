@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dainton Close &amp; AGM Treasury Tracker</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --line: #cbd5e1;
+      --navy: #1e293b;
+      --slate: #334155;
+      --accent: #0f766e;
+      --accent-soft: #ccfbf1;
+      --red-bg: #fee2e2;
+      --red-ink: #991b1b;
+      --amber-bg: #fef3c7;
+      --amber-ink: #92400e;
+      --green-bg: #dcfce7;
+      --green-ink: #166534;
+      --blue-bg: #dbeafe;
+      --blue-ink: #1e40af;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 20px 18px 48px;
+    }
+
+    .topbar {
+      background: linear-gradient(135deg, var(--navy), var(--slate));
+      color: #ffffff;
+      border-radius: 12px;
+      padding: 20px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.12);
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .topbar p {
+      margin: 4px 0 0;
+      font-size: 0.88rem;
+      color: #cbd5e1;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button, .btn-label {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.12);
+      color: #ffffff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    button:hover, .btn-label:hover {
+      background: rgba(255,255,255,0.22);
+    }
+
+    button.primary, .btn-label.primary {
+      background: var(--accent);
+      border-color: #14b8a6;
+      color: #ffffff;
+    }
+
+    button.primary:hover, .btn-label.primary:hover {
+      background: #0d9488;
+    }
+
+    button.light {
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    button.light:hover {
+      background: #f8fafc;
+    }
+
+    .sync-strip {
+      margin-top: 14px;
+      background: var(--card);
+      border: 1.5px dashed #94a3b8;
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.86rem;
+    }
+
+    .sync-strip.dragover {
+      border-color: var(--accent);
+      background: #f0fdfa;
+    }
+
+    .sync-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .pill.green { background: var(--green-bg); color: var(--green-ink); }
+    .pill.red { background: var(--red-bg); color: var(--red-ink); }
+    .pill.amber { background: var(--amber-bg); color: var(--amber-ink); }
+    .pill.blue { background: var(--blue-bg); color: var(--blue-ink); }
+    .pill.slate { background: #e2e8f0; color: var(--slate); }
+
+    .alarm-banner {
+      margin-top: 14px;
+      background: var(--red-bg);
+      border: 1.5px solid #ef4444;
+      color: var(--red-ink);
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+
+    .alarm-banner.show { display: flex; }
+
+    .meeting-header {
+      display: none;
+      margin-bottom: 14px;
+      padding: 12px 16px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .grid-2 {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      margin-top: 16px;
+    }
+
+    .grid-2 .card {
+      margin-top: 0;
+    }
+
+    .card-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .card-head h2 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .card-head .sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 600px) {
+      .kpi-strip { grid-template-columns: 1fr; }
+    }
+
+    .kpi-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .kpi-box .k-label {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .kpi-box .k-val {
+      font-size: 1.15rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+
+    .over-budget {
+      color: var(--red-ink) !important;
+      background: var(--red-bg) !important;
+      font-weight: 700;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--slate);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 700;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    td.center, th.center {
+      text-align: center;
+    }
+
+    tr.total-row td {
+      background: #eef2f6;
+      font-weight: 700;
+      border-top: 2px solid #94a3b8;
+      border-bottom: 2px solid #64748b;
+    }
+
+    tr.balance-row td {
+      background: #f0fdfa;
+      font-weight: 800;
+      border-top: 2px solid var(--navy);
+      border-bottom: 2px solid var(--navy);
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 780px) {
+      .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .filters label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    select, input[type="text"], input[type="number"], input[type="date"] {
+      padding: 7px 9px;
+      border: 1px solid var(--line);
+      border-radius: 7px;
+      font-size: 0.84rem;
+      color: var(--ink);
+      background: #ffffff;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    .summary-bar {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .action-btn {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #ffffff;
+      color: var(--ink);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .action-btn:hover { background: #f1f5f9; }
+    .action-btn.teal { background: #ccfbf1; border-color: #5eead4; color: #115e59; }
+    .action-btn.danger { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #ffffff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 540px;
+      padding: 20px 22px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal h3 { margin: 0 0 12px; font-size: 1.05rem; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .form-grid .full { grid-column: 1 / -1; }
+
+    .form-grid label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--slate);
+    }
+
+    .modal-actions {
+      margin-top: 16px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: var(--navy);
+      color: #ffffff;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      pointer-events: none;
+      z-index: 2000;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .chart-box {
+      position: relative;
+      height: 290px;
+      width: 100%;
+    }
+
+    body.pdf-export .no-pdf,
+    body.pdf-export .sync-strip,
+    body.pdf-export .toolbar,
+    body.pdf-export .filters,
+    body.pdf-export .col-actions {
+      display: none !important;
+    }
+
+    body.pdf-export .meeting-header {
+      display: block !important;
+    }
+
+    @media print {
+      .no-pdf, .sync-strip, .toolbar, .filters, .col-actions, .toast, .modal-backdrop {
+        display: none !important;
+      }
+      .meeting-header { display: block !important; }
+      body { background: #ffffff; }
+      .card { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div id="reportRoot" class="container">
+    <div class="meeting-header" id="meetingHeader">
+      <h2 style="margin:0 0 4px;">Residential Close AGM &amp; Treasury Handout</h2>
+      <div id="meetingMeta" style="font-size:0.84rem;color:#475569;"></div>
+    </div>
+
+    <header class="topbar">
+      <div>
+        <h1>Dainton Close Finance &amp; Works Tracker:</h1>
+        <p>April–April Financial Year &bull; March AGM Cycle &bull; Paid-Only Category Consolidation &bull; &pound;1,000 Reserve Alarm</p>
+      </div>
+      <div class="toolbar">
+        <button type="button" class="primary" onclick="openSpreadsheetFile()">Open Spreadsheet (.xlsx)</button>
+        <label class="btn-label" for="xlsxUpload">
+          Upload .xlsx
+          <input id="xlsxUpload" type="file" accept=".xlsx,.xls" style="display:none;" onchange="handleFileUpload(event)" />
+        </label>
+        <button type="button" onclick="saveDirectlyToFile()">Save to Spreadsheet</button>
+        <button type="button" onclick="downloadWorkbookCopy()">Download Copy (.xlsx)</button>
+        <button type="button" class="primary" onclick="downloadMeetingPDF()">Download Meeting PDF</button>
+      </div>
+    </header>
+
+    <div id="dropZone" class="sync-strip" ondragover="onDragOver(event)" ondragleave="onDragLeave(event)" ondrop="onDropFile(event)">
+      <div class="sync-status">
+        <span id="fileLinkBadge" class="pill slate">Default Sample Data</span>
+        <span id="syncSummaryText">Drag &amp; drop an .xlsx file here or open/upload your workbook to sync all figures, completed works, and queue items.</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
+        <label style="display:inline-flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;">
+          <input id="autoSaveToggle" type="checkbox" onchange="toggleAutoSave(event)" />
+          Auto-save changes to linked file
+        </label>
+        <button type="button" class="action-btn" onclick="resetToDefaultData()">Reset Sample</button>
+      </div>
+    </div>
+
+    <div id="reserveAlarmBanner" class="alarm-banner" role="alert">
+      <div id="reserveAlarmText"></div>
+      <span class="pill red">ALARM &lt; &pound;1,000</span>
+    </div>
+
+    <div class="grid-2">
+      <section class="card" id="prevYearCard"></section>
+      <section class="card" id="currYearCard"></section>
+    </div>
+
+    <div class="grid-2">
+      <section class="card" id="quarterlyCard"></section>
+      <section class="card">
+        <div class="card-head">
+          <div>
+            <h2>Quarterly Cashflow &amp; Expenditure Trend</h2>
+            <div class="sub">Quarterly collections vs. paid expenditure across active cycle</div>
+          </div>
+          <span class="pill blue" id="chartYearLabel">FY 2026/27 &amp; FY 2027/28</span>
+        </div>
+        <div class="chart-box">
+          <canvas id="cashflowChart"></canvas>
+        </div>
+        <div id="chartFallback" style="display:none;font-size:0.84rem;color:var(--muted);margin-top:8px;"></div>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Completed Works &amp; Granular Expense Ledger</h2>
+          <div class="sub">Click any <strong>Paid / Not Paid</strong> badge to toggle payment status &amp; date. Only <strong>Paid</strong> items consolidate into category expenditure.</div>
+        </div>
+        <button type="button" class="light no-pdf" onclick="openWorkModal('completed')">+ Add Completed / Logged Work</button>
+      </div>
+
+      <div class="filters">
+        <label>
+          Category
+          <select id="filterCwCategory" onchange="renderCompletedWorks()">
+            <option value="">All Categories</option>
+            <option value="Insurance">Insurance</option>
+            <option value="Accounting">Accounting</option>
+            <option value="Gardening">Gardening</option>
+            <option value="General Maintenance">General Maintenance</option>
+          </select>
+        </label>
+        <label>
+          Work Type
+          <select id="filterCwType" onchange="renderCompletedWorks()">
+            <option value="">All Types</option>
+            <option value="Planned">Planned</option>
+            <option value="Unplanned">Unplanned</option>
+          </select>
+        </label>
+        <label>
+          Paid Status
+          <select id="filterCwPaid" onchange="renderCompletedWorks()">
+            <option value="">All Statuses</option>
+            <option value="Paid">Paid</option>
+            <option value="Not Paid">Not Paid</option>
+          </select>
+        </label>
+        <label>
+          Financial Year
+          <select id="filterCwYear" onchange="renderCompletedWorks()">
+            <option value="">All Years</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Description</th>
+              <th class="center">Category</th>
+              <th class="center">Year</th>
+              <th class="center">Work Type</th>
+              <th class="num">Cost (&pound;)</th>
+              <th class="center">Paid Status</th>
+              <th class="center">Paid Date</th>
+              <th>Notes</th>
+              <th class="center col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="completedWorksBody"></tbody>
+        </table>
+      </div>
+
+      <div id="completedSummaryBar" class="summary-bar"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Upcoming Works Priority Queue</h2>
+          <div class="sub">Prioritised items awaiting execution. Click <strong>Move to Ledger</strong> to transfer completed work into the ledger.</div>
+        </div>
+        <button type="button" class="light no-pdf" onclick="openWorkModal('queue')">+ Add Item to Queue</button>
+      </div>
+
+      <div class="filters">
+        <label>
+          Category
+          <select id="filterUqCategory" onchange="renderUpcomingQueue()">
+            <option value="">All Categories</option>
+            <option value="Insurance">Insurance</option>
+            <option value="Accounting">Accounting</option>
+            <option value="Gardening">Gardening</option>
+            <option value="General Maintenance">General Maintenance</option>
+          </select>
+        </label>
+        <label>
+          Priority
+          <select id="filterUqPriority" onchange="renderUpcomingQueue()">
+            <option value="">All Priorities</option>
+            <option value="High">High</option>
+            <option value="Medium">Medium</option>
+            <option value="Low">Low</option>
+          </select>
+        </label>
+        <label>
+          Paid Status
+          <select id="filterUqPaid" onchange="renderUpcomingQueue()">
+            <option value="">All Statuses</option>
+            <option value="Not Paid">Not Paid</option>
+            <option value="Paid">Paid</option>
+          </select>
+        </label>
+        <label>
+          Target Year
+          <select id="filterUqYear" onchange="renderUpcomingQueue()">
+            <option value="">All Years</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Description</th>
+              <th class="center">Category</th>
+              <th class="center">Priority</th>
+              <th class="center">Target Year</th>
+              <th class="num">Quoted Cost (&pound;)</th>
+              <th class="center">Paid Status</th>
+              <th class="center">Paid Date</th>
+              <th>Notes</th>
+              <th class="center col-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="upcomingQueueBody"></tbody>
+        </table>
+      </div>
+
+      <div id="queueSummaryBar" class="summary-bar"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Historical Years Archive</h2>
+          <div class="sub">Preserves prior April–April financial years alongside active Previous and Current Year sheets.</div>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Financial Year</th>
+              <th class="num">Budget Planned (&pound;)</th>
+              <th class="num">Cash Collected (&pound;)</th>
+              <th class="num">Insurance (&pound;)</th>
+              <th class="num">Accounting (&pound;)</th>
+              <th class="num">Gardening (&pound;)</th>
+              <th class="num">General Maint. (&pound;)</th>
+              <th class="num">Total Paid Exp. (&pound;)</th>
+              <th class="num">Closing / Net Balance (&pound;)</th>
+            </tr>
+          </thead>
+          <tbody id="historicalYearsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div id="workModal" class="modal-backdrop" onclick="if(event.target===this)closeWorkModal()">
+    <div class="modal">
+      <h3 id="modalTitle">Add Work Item</h3>
+      <form id="workForm" onsubmit="submitWorkForm(event)">
+        <input type="hidden" id="modalMode" value="completed" />
+        <input type="hidden" id="modalEditId" value="" />
+        <div class="form-grid">
+          <div class="full">
+            <label>
+              Description
+              <input id="fDesc" type="text" required placeholder="e.g., Weekly close lawn mowing & edging" />
+            </label>
+          </div>
+          <label>
+            Category
+            <select id="fCategory" required>
+              <option value="General Maintenance">General Maintenance</option>
+              <option value="Gardening">Gardening</option>
+              <option value="Accounting">Accounting</option>
+              <option value="Insurance">Insurance</option>
+            </select>
+          </label>
+          <label id="fYearOrPriorityWrap">
+            Financial Year
+            <input id="fYear" type="text" value="2026/27" required />
+          </label>
+          <label id="fWorkTypeWrap">
+            Work Type
+            <select id="fWorkType">
+              <option value="Planned">Planned</option>
+              <option value="Unplanned">Unplanned</option>
+            </select>
+          </label>
+          <label id="fPriorityWrap" style="display:none;">
+            Priority
+            <select id="fPriority">
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </label>
+          <label>
+            Cost (&pound;)
+            <input id="fCost" type="number" step="0.01" min="0" required />
+          </label>
+          <label>
+            Paid Status
+            <select id="fPaidStatus" onchange="onModalPaidChange()">
+              <option value="Not Paid">Not Paid</option>
+              <option value="Paid">Paid</option>
+            </select>
+          </label>
+          <label>
+            Paid Date
+            <input id="fPaidDate" type="date" />
+          </label>
+          <div class="full">
+            <label>
+              Contractor / Notes
+              <input id="fNotes" type="text" placeholder="Optional notes or invoice reference" />
+            </label>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="light" onclick="closeWorkModal()">Cancel</button>
+          <button type="submit" class="primary">Save Item</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="moveModal" class="modal-backdrop" onclick="if(event.target===this)closeMoveModal()">
+    <div class="modal">
+      <h3>Move Queued Work to Completed Ledger</h3>
+      <form id="moveForm" onsubmit="submitMoveForm(event)">
+        <input type="hidden" id="mQueueId" />
+        <div class="form-grid">
+          <div class="full">
+            <label>
+              Work Description
+              <input id="mDesc" type="text" required />
+            </label>
+          </div>
+          <label>
+            Category
+            <select id="mCategory" required>
+              <option value="General Maintenance">General Maintenance</option>
+              <option value="Gardening">Gardening</option>
+              <option value="Accounting">Accounting</option>
+              <option value="Insurance">Insurance</option>
+            </select>
+          </label>
+          <label>
+            Financial Year
+            <input id="mYear" type="text" required />
+          </label>
+          <label>
+            Work Type
+            <select id="mWorkType" required>
+              <option value="Planned">Planned</option>
+              <option value="Unplanned">Unplanned</option>
+            </select>
+          </label>
+          <label>
+            Actual Cost (&pound;)
+            <input id="mCost" type="number" step="0.01" min="0" required />
+          </label>
+          <label>
+            Paid Status
+            <select id="mPaidStatus">
+              <option value="Not Paid">Not Paid</option>
+              <option value="Paid">Paid</option>
+            </select>
+          </label>
+          <label>
+            Paid Date
+            <input id="mPaidDate" type="date" />
+          </label>
+          <div class="full">
+            <label>
+              Notes
+              <input id="mNotes" type="text" />
+            </label>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="light" onclick="closeMoveModal()">Cancel</button>
+          <button type="submit" class="primary">Move to Ledger</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const CATEGORIES = ["Insurance", "Accounting", "Gardening", "General Maintenance"];
+
+    function getDefaultState() {
+      return {
+        sourceName: "Default Sample (2026/27 & 2027/28)",
+        years: {
+          "2026/27": {
+            label: "2026/27",
+            period: "1 Apr 2026 – 31 Mar 2027",
+            role: "Previous Year",
+            cashCollected: 46500,
+            priorRollover: 0,
+            budgets: { Insurance: 9000, Accounting: 6000, Gardening: 8000, "General Maintenance": 24000 },
+            quarters: [
+              { q: "Q1 (Apr–Jun)", twoBed: 11650, threeBed: 14500 },
+              { q: "Q2 (Jul–Sep)", twoBed: 8500, threeBed: 11850 },
+              { q: "Q3 (Oct–Dec)", twoBed: 0, threeBed: 0 },
+              { q: "Q4 (Jan–Mar)", twoBed: 0, threeBed: 0 }
+            ]
+          },
+          "2027/28": {
+            label: "2027/28",
+            period: "1 Apr 2027 – 31 Mar 2028",
+            role: "Current Year",
+            cashCollected: 0,
+            priorRollover: null,
+            budgets: { Insurance: 9000, Accounting: 6000, Gardening: 8000, "General Maintenance": 24000 },
+            quarters: [
+              { q: "Q1 (Apr–Jun)", twoBed: 0, threeBed: 0 },
+              { q: "Q2 (Jul–Sep)", twoBed: 0, threeBed: 0 },
+              { q: "Q3 (Oct–Dec)", twoBed: 0, threeBed: 0 },
+              { q: "Q4 (Jan–Mar)", twoBed: 0, threeBed: 0 }
+            ]
+          }
+        },
+        prevYearKey: "2026/27",
+        currYearKey: "2027/28",
+        completedWorks: [
+          { id: "CW-01", desc: "Annual buildings & communal liability policy", category: "Insurance", year: "2026/27", workType: "Planned", cost: 9000, paidStatus: "Paid", paidDate: "2026-04-15", notes: "Zurich Residential Block Policy" },
+          { id: "CW-02", desc: "Annual statutory accounts, audit & company secretarial", category: "Accounting", year: "2026/27", workType: "Planned", cost: 6000, paidStatus: "Paid", paidDate: "2026-06-30", notes: "Chartered estate accountants" },
+          { id: "CW-03", desc: "Spring/Summer weekly lawn & border maintenance (Apr–Sep)", category: "Gardening", year: "2026/27", workType: "Planned", cost: 4400, paidStatus: "Paid", paidDate: "2026-09-28", notes: "Weekly contractor schedule" },
+          { id: "CW-04", desc: "Autumn/Winter weekly leaf clearance & hedge cut (Oct–Mar)", category: "Gardening", year: "2026/27", workType: "Planned", cost: 2850, paidStatus: "Paid", paidDate: "2027-02-26", notes: "Weekly winter grounds upkeep" },
+          { id: "CW-05", desc: "Storm-fallen branch clearance & emergency shrub pruning", category: "Gardening", year: "2026/27", workType: "Unplanned", cost: 650, paidStatus: "Paid", paidDate: "2026-11-19", notes: "Reactive call-out" },
+          { id: "CW-06", desc: "Roof & ridge tile repairs across blocks A–C", category: "General Maintenance", year: "2026/27", workType: "Planned", cost: 3400, paidStatus: "Paid", paidDate: "2026-07-14", notes: "Scheduled preventative roof overhaul" },
+          { id: "CW-07", desc: "Annual tree surgery & crown lifting along close", category: "General Maintenance", year: "2026/27", workType: "Planned", cost: 1900, paidStatus: "Paid", paidDate: "2026-08-22", notes: "Approved arborist work" },
+          { id: "CW-08", desc: "Communal entrance & stairwell redecoration", category: "General Maintenance", year: "2026/27", workType: "Planned", cost: 5100, paidStatus: "Paid", paidDate: "2026-10-18", notes: "Internal hallway & woodwork" },
+          { id: "CW-09", desc: "Emergency burst communal pipe & gutter joint repair", category: "General Maintenance", year: "2026/27", workType: "Unplanned", cost: 1400, paidStatus: "Paid", paidDate: "2027-01-12", notes: "Unplanned winter freeze repair" },
+          { id: "CW-10", desc: "April Week 1 & 2 lawn mowing & border tidy", category: "Gardening", year: "2027/28", workType: "Planned", cost: 320, paidStatus: "Not Paid", paidDate: "", notes: "Awaiting payment" }
+        ],
+        upcomingQueue: [
+          { id: "UQ-01", desc: "Resurfacing main close driveway & turning apron", category: "General Maintenance", priority: "High", year: "2027/28", cost: 8500, paidStatus: "Not Paid", paidDate: "", notes: "Awaiting final tarmac quote approval" },
+          { id: "UQ-02", desc: "Replace communal lighting with energy-saving LEDs", category: "General Maintenance", priority: "Medium", year: "2027/28", cost: 4200, paidStatus: "Not Paid", paidDate: "", notes: "Includes motion sensors" },
+          { id: "UQ-03", desc: "Upgrade security entrance gates & intercom", category: "General Maintenance", priority: "High", year: "2027/28", cost: 6800, paidStatus: "Not Paid", paidDate: "", notes: "Quoted by access control specialist" },
+          { id: "UQ-04", desc: "Boundary brick wall repointing & coping repairs", category: "General Maintenance", priority: "Low", year: "2027/28", cost: 2900, paidStatus: "Not Paid", paidDate: "", notes: "Scheduled post-spring inspection" }
+        ],
+        historicalArchive: [
+          { year: "FY 2024/25", budget: 45000, collected: 44800, insurance: 8500, accounting: 5800, gardening: 7400, genMaint: 14200, balance: 8900 },
+          { year: "FY 2025/26", budget: 46000, collected: 45900, insurance: 8800, accounting: 5900, gardening: 7600, genMaint: 15100, balance: 8500 }
+        ]
+      };
+    }
+
+    let state = getDefaultState();
+    let fileHandle = null;
+    let autoSaveEnabled = false;
+    let chartInstance = null;
+
+    function fmtGBP(n) {
+      const num = Number(n) || 0;
+      const abs = Math.abs(num).toLocaleString("en-GB", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      return (num < 0 ? "-£" : "£") + abs;
+    }
+
+    function normalizeCategory(raw) {
+      if (!raw) return "General Maintenance";
+      const s = String(raw).trim().toLowerCase();
+      if (s.includes("insur")) return "Insurance";
+      if (s.includes("acc")) return "Accounting";
+      if (s.includes("gard") || s.includes("lawn") || s.includes("ground")) return "Gardening";
+      return "General Maintenance";
+    }
+
+    function normalizePaidStatus(raw) {
+      if (!raw) return "Not Paid";
+      const s = String(raw).trim().toLowerCase();
+      if (s === "paid" || s === "yes" || s === "true") return "Paid";
+      return "Not Paid";
+    }
+
+    function normalizeWorkType(raw) {
+      if (!raw) return "Planned";
+      const s = String(raw).trim().toLowerCase();
+      return s.includes("unplan") || s.includes("emerg") || s.includes("react") ? "Unplanned" : "Planned";
+    }
+
+    function normalizePriority(raw) {
+      if (!raw) return "Medium";
+      const s = String(raw).trim().toLowerCase();
+      if (s.startsWith("h")) return "High";
+      if (s.startsWith("l")) return "Low";
+      return "Medium";
+    }
+
+    function normalizeYearKey(raw) {
+      if (!raw) return "2026/27";
+      const cleaned = String(raw).replace(/^FY[\s_-]*/i, "").replace(/_/g, "/").trim();
+      return cleaned || "2026/27";
+    }
+
+    function formatDateVal(v) {
+      if (!v) return "";
+      if (v instanceof Date && !isNaN(v)) {
+        return v.toISOString().slice(0, 10);
+      }
+      if (typeof v === "number" && v > 20000) {
+        const dt = new Date(Math.round((v - 25569) * 86400 * 1000));
+        if (!isNaN(dt)) return dt.toISOString().slice(0, 10);
+      }
+      return String(v).trim();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2800);
+    }
+
+    function getPaidCategorySpend(yearKey, category) {
+      const normY = normalizeYearKey(yearKey);
+      let total = 0;
+      for (const item of state.completedWorks) {
+        if (normalizeYearKey(item.year) === normY && item.category === category && item.paidStatus === "Paid") {
+          total += Number(item.cost) || 0;
+        }
+      }
+      for (const item of state.upcomingQueue) {
+        if (normalizeYearKey(item.year) === normY && item.category === category && item.paidStatus === "Paid") {
+          total += Number(item.cost) || 0;
+        }
+      }
+      return total;
+    }
+
+    function computeYearSummary(yearKey, rolledInBalance = 0) {
+      const yObj = state.years[yearKey] || {
+        label: yearKey,
+        period: "",
+        role: "",
+        cashCollected: 0,
+        priorRollover: null,
+        budgets: { Insurance: 9000, Accounting: 6000, Gardening: 8000, "General Maintenance": 24000 },
+        quarters: []
+      };
+
+      const budgets = {
+        Insurance: Number(yObj.budgets?.Insurance) || 0,
+        Accounting: Number(yObj.budgets?.Accounting) || 0,
+        Gardening: Number(yObj.budgets?.Gardening) || 0,
+        "General Maintenance": Number(yObj.budgets?.["General Maintenance"]) || 0
+      };
+      const totalBudget = CATEGORIES.reduce((s, c) => s + budgets[c], 0);
+
+      const paidByCat = {};
+      for (const c of CATEGORIES) {
+        paidByCat[c] = getPaidCategorySpend(yearKey, c);
+      }
+      const totalPaidExp = CATEGORIES.reduce((s, c) => s + paidByCat[c], 0);
+
+      const collected = Number(yObj.cashCollected) || 0;
+      const inYearFlow = collected - totalPaidExp;
+      const broughtForward = (yObj.priorRollover === null || yObj.priorRollover === undefined)
+        ? (Number(rolledInBalance) || 0)
+        : (Number(yObj.priorRollover) || 0);
+      const closingBalance = inYearFlow + broughtForward;
+
+      return {
+        label: yObj.label || yearKey,
+        period: yObj.period || "",
+        role: yObj.role || "",
+        collected,
+        totalBudget,
+        budgets,
+        paidByCat,
+        totalPaidExp,
+        inYearFlow,
+        broughtForward,
+        closingBalance,
+        quarters: yObj.quarters || []
+      };
+    }
+
+    function renderYearCard(containerId, summary, badgeText) {
+      const el = document.getElementById(containerId);
+      const rowsHtml = CATEGORIES.map(cat => {
+        const bud = summary.budgets[cat];
+        const exp = summary.paidByCat[cat];
+        const isOver = exp > bud;
+        const diff = bud - exp;
+        return `
+          <tr>
+            <td><strong>${cat}</strong></td>
+            <td class="num">${fmtGBP(bud)}</td>
+            <td class="num ${isOver ? "over-budget" : ""}">${fmtGBP(exp)}</td>
+            <td class="num ${diff < 0 ? "over-budget" : ""}">${fmtGBP(diff)}</td>
+          </tr>
+        `;
+      }).join("");
+
+      const expExceedsCollected = summary.totalPaidExp > summary.collected;
+      const lowBal = summary.closingBalance < 1000;
+
+      el.innerHTML = `
+        <div class="card-head">
+          <div>
+            <h2>FY ${summary.label} ${summary.role ? "&bull; " + summary.role : ""}</h2>
+            <div class="sub">${summary.period || "April–April Financial Year (March AGM)"}</div>
+          </div>
+          <span class="pill ${badgeText.includes("Current") ? "blue" : "slate"}">${badgeText}</span>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-box">
+            <div class="k-label">Total Budget Planned</div>
+            <div class="k-val">${fmtGBP(summary.totalBudget)}</div>
+          </div>
+          <div class="kpi-box">
+            <div class="k-label">Cash Collected</div>
+            <div class="k-val">${fmtGBP(summary.collected)}</div>
+          </div>
+          <div class="kpi-box">
+            <div class="k-label">Closing / Net Balance</div>
+            <div class="k-val ${lowBal ? "over-budget" : ""}">${fmtGBP(summary.closingBalance)}</div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th class="num">Budget (&pound;)</th>
+                <th class="num">Paid Exp. (&pound;)</th>
+                <th class="num">Remaining (&pound;)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+              <tr class="total-row">
+                <td>Total Paid Expenditure</td>
+                <td class="num">${fmtGBP(summary.totalBudget)}</td>
+                <td class="num ${expExceedsCollected ? "over-budget" : ""}">${fmtGBP(summary.totalPaidExp)}</td>
+                <td class="num">${fmtGBP(summary.totalBudget - summary.totalPaidExp)}</td>
+              </tr>
+              <tr>
+                <td>Brought-Forward Balance</td>
+                <td class="num" colspan="2" style="color:var(--muted);font-size:0.78rem;">Rolled in from prior year</td>
+                <td class="num">${fmtGBP(summary.broughtForward)}</td>
+              </tr>
+              <tr class="balance-row">
+                <td>Closing / Net Cash Balance</td>
+                <td class="num" colspan="2">${lowBal ? '<span class="pill red">BELOW &pound;1,000</span>' : '<span class="pill green">RESERVE &ge; &pound;1,000</span>'}</td>
+                <td class="num ${lowBal ? "over-budget" : ""}">${fmtGBP(summary.closingBalance)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderQuarterlyCard(prevSum, currSum) {
+      const el = document.getElementById("quarterlyCard");
+      const qList = prevSum.quarters && prevSum.quarters.length ? prevSum.quarters : currSum.quarters;
+      let total2 = 0, total3 = 0;
+
+      const bodyRows = (qList || []).map(item => {
+        const b2 = Number(item.twoBed) || 0;
+        const b3 = Number(item.threeBed) || 0;
+        total2 += b2;
+        total3 += b3;
+        return `
+          <tr>
+            <td><strong>${item.q}</strong></td>
+            <td class="num">${fmtGBP(b2)}</td>
+            <td class="num">${fmtGBP(b3)}</td>
+            <td class="num"><strong>${fmtGBP(b2 + b3)}</strong></td>
+          </tr>
+        `;
+      }).join("");
+
+      el.innerHTML = `
+        <div class="card-head">
+          <div>
+            <h2>Quarterly Resident Collections (FY ${prevSum.label})</h2>
+            <div class="sub">3-bed quarterly contribution is higher than 2-bed; collected across April–March quarters</div>
+          </div>
+          <span class="pill slate">2-Bed vs 3-Bed</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Quarter</th>
+                <th class="num">2-Bed (&pound;)</th>
+                <th class="num">3-Bed (&pound;)</th>
+                <th class="num">Quarter Total (&pound;)</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRows}
+              <tr class="total-row">
+                <td>Total Quarterly Breakdown</td>
+                <td class="num">${fmtGBP(total2)}</td>
+                <td class="num">${fmtGBP(total3)}</td>
+                <td class="num">${fmtGBP(total2 + total3)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    function renderChart(prevSum, currSum) {
+      document.getElementById("chartYearLabel").textContent = `FY ${prevSum.label} vs FY ${currSum.label}`;
+      const fallback = document.getElementById("chartFallback");
+
+      if (typeof Chart === "undefined") {
+        fallback.style.display = "block";
+        fallback.textContent = `FY ${prevSum.label}: Collected ${fmtGBP(prevSum.collected)} vs Paid Exp. ${fmtGBP(prevSum.totalPaidExp)} | FY ${currSum.label}: Collected ${fmtGBP(currSum.collected)} vs Paid Exp. ${fmtGBP(currSum.totalPaidExp)}`;
+        return;
+      }
+
+      const labels = ["Q1 (Apr–Jun)", "Q2 (Jul–Sep)", "Q3 (Oct–Dec)", "Q4 (Jan–Mar)"];
+      const qCols = labels.map((_, idx) => {
+        const q = (prevSum.quarters && prevSum.quarters[idx]) || { twoBed: 0, threeBed: 0 };
+        return (Number(q.twoBed) || 0) + (Number(q.threeBed) || 0);
+      });
+      const quarterlyExpEstimate = [0.25, 0.25, 0.25, 0.25].map(w => Math.round(prevSum.totalPaidExp * w));
+
+      const ctx = document.getElementById("cashflowChart").getContext("2d");
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `FY ${prevSum.label} Collections (£)`,
+              data: qCols,
+              backgroundColor: "#0f766e",
+              borderRadius: 6
+            },
+            {
+              label: `FY ${prevSum.label} Paid Expenditure Share (£)`,
+              data: quarterlyExpEstimate,
+              backgroundColor: "#334155",
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom" }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              ticks: {
+                callback: v => "£" + Number(v).toLocaleString("en-GB")
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function populateYearFilterOptions() {
+      const yearSet = new Set([
+        ...Object.keys(state.years).map(normalizeYearKey),
+        ...state.completedWorks.map(x => normalizeYearKey(x.year)),
+        ...state.upcomingQueue.map(x => normalizeYearKey(x.year))
+      ]);
+      const sorted = Array.from(yearSet).filter(Boolean);
+
+      for (const selId of ["filterCwYear", "filterUqYear"]) {
+        const sel = document.getElementById(selId);
+        const currentVal = sel.value;
+        sel.innerHTML = `<option value="">All Years</option>` + sorted.map(y => `<option value="${y}">${y}</option>`).join("");
+        if (sorted.includes(currentVal)) sel.value = currentVal;
+      }
+    }
+
+    function categoryBadge(cat) {
+      const map = {
+        "Insurance": "blue",
+        "Accounting": "slate",
+        "Gardening": "green",
+        "General Maintenance": "amber"
+      };
+      return `<span class="pill ${map[cat] || "slate"}">${cat}</span>`;
+    }
+
+    function renderCompletedWorks() {
+      const fCat = document.getElementById("filterCwCategory").value;
+      const fType = document.getElementById("filterCwType").value;
+      const fPaid = document.getElementById("filterCwPaid").value;
+      const fYear = document.getElementById("filterCwYear").value;
+
+      const filtered = state.completedWorks.filter(item => {
+        if (fCat && item.category !== fCat) return false;
+        if (fType && item.workType !== fType) return false;
+        if (fPaid && item.paidStatus !== fPaid) return false;
+        if (fYear && normalizeYearKey(item.year) !== fYear) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("completedWorksBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="center" style="padding:18px;color:var(--muted);">No completed work items match the active filters.</td></tr>`;
+      } else {
+        tbody.innerHTML = filtered.map(item => {
+          const isPaid = item.paidStatus === "Paid";
+          const typePill = item.workType === "Unplanned" ? `<span class="pill red">Unplanned</span>` : `<span class="pill blue">Planned</span>`;
+          const paidPill = isPaid
+            ? `<button type="button" class="pill green" style="border:0;cursor:pointer;" onclick="togglePaidStatus('completed','${item.id}')">Paid</button>`
+            : `<button type="button" class="pill amber" style="border:0;cursor:pointer;" onclick="togglePaidStatus('completed','${item.id}')">Not Paid</button>`;
+          return `
+            <tr>
+              <td><strong>${item.id}</strong></td>
+              <td>${item.desc}</td>
+              <td class="center">${categoryBadge(item.category)}</td>
+              <td class="center">${item.year}</td>
+              <td class="center">${typePill}</td>
+              <td class="num"><strong>${fmtGBP(item.cost)}</strong></td>
+              <td class="center">${paidPill}</td>
+              <td class="center">${item.paidDate || "—"}</td>
+              <td>${item.notes || ""}</td>
+              <td class="center col-actions">
+                <button type="button" class="action-btn" onclick="openEditWorkModal('completed','${item.id}')">Edit</button>
+                <button type="button" class="action-btn danger" onclick="deleteWorkItem('completed','${item.id}')">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      const paidSum = filtered.filter(x => x.paidStatus === "Paid").reduce((s, x) => s + (Number(x.cost) || 0), 0);
+      const unpaidSum = filtered.filter(x => x.paidStatus !== "Paid").reduce((s, x) => s + (Number(x.cost) || 0), 0);
+      document.getElementById("completedSummaryBar").innerHTML = `
+        <span>Filtered Summary (${filtered.length} ${filtered.length === 1 ? "item" : "items"})</span>
+        <span>
+          <span style="color:var(--green-ink);">Paid (Consolidated): ${fmtGBP(paidSum)}</span> &bull;
+          <span style="color:var(--amber-ink);">Unpaid (Excluded from Spend): ${fmtGBP(unpaidSum)}</span> &bull;
+          <span>All Shown: ${fmtGBP(paidSum + unpaidSum)}</span>
+        </span>
+      `;
+    }
+
+    function renderUpcomingQueue() {
+      const fCat = document.getElementById("filterUqCategory").value;
+      const fPrio = document.getElementById("filterUqPriority").value;
+      const fPaid = document.getElementById("filterUqPaid").value;
+      const fYear = document.getElementById("filterUqYear").value;
+
+      const filtered = state.upcomingQueue.filter(item => {
+        if (fCat && item.category !== fCat) return false;
+        if (fPrio && item.priority !== fPrio) return false;
+        if (fPaid && item.paidStatus !== fPaid) return false;
+        if (fYear && normalizeYearKey(item.year) !== fYear) return false;
+        return true;
+      });
+
+      const tbody = document.getElementById("upcomingQueueBody");
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="center" style="padding:18px;color:var(--muted);">No upcoming works in queue match the active filters.</td></tr>`;
+      } else {
+        tbody.innerHTML = filtered.map(item => {
+          const isPaid = item.paidStatus === "Paid";
+          const prioClass = item.priority === "High" ? "red" : (item.priority === "Low" ? "green" : "amber");
+          const paidPill = isPaid
+            ? `<button type="button" class="pill green" style="border:0;cursor:pointer;" onclick="togglePaidStatus('queue','${item.id}')">Paid</button>`
+            : `<button type="button" class="pill amber" style="border:0;cursor:pointer;" onclick="togglePaidStatus('queue','${item.id}')">Not Paid</button>`;
+          return `
+            <tr>
+              <td><strong>${item.id}</strong></td>
+              <td>${item.desc}</td>
+              <td class="center">${categoryBadge(item.category)}</td>
+              <td class="center"><span class="pill ${prioClass}">${item.priority}</span></td>
+              <td class="center">${item.year}</td>
+              <td class="num"><strong>${fmtGBP(item.cost)}</strong></td>
+              <td class="center">${paidPill}</td>
+              <td class="center">${item.paidDate || "—"}</td>
+              <td>${item.notes || ""}</td>
+              <td class="center col-actions">
+                <button type="button" class="action-btn teal" onclick="openMoveModal('${item.id}')">Move to Ledger</button>
+                <button type="button" class="action-btn" onclick="openEditWorkModal('queue','${item.id}')">Edit</button>
+                <button type="button" class="action-btn danger" onclick="deleteWorkItem('queue','${item.id}')">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      const quotedSum = filtered.reduce((s, x) => s + (Number(x.cost) || 0), 0);
+      const paidQueueSum = filtered.filter(x => x.paidStatus === "Paid").reduce((s, x) => s + (Number(x.cost) || 0), 0);
+      document.getElementById("queueSummaryBar").innerHTML = `
+        <span>Queue Summary (${filtered.length} ${filtered.length === 1 ? "item" : "items"})</span>
+        <span>
+          <span>Total Quoted: ${fmtGBP(quotedSum)}</span> &bull;
+          <span style="color:var(--green-ink);">Marked Paid: ${fmtGBP(paidQueueSum)}</span>
+        </span>
+      `;
+    }
+
+    function renderHistoricalArchive(prevSum, currSum) {
+      const archiveRows = [
+        ...state.historicalArchive,
+        {
+          year: `FY ${prevSum.label}`,
+          budget: prevSum.totalBudget,
+          collected: prevSum.collected,
+          insurance: prevSum.paidByCat.Insurance,
+          accounting: prevSum.paidByCat.Accounting,
+          gardening: prevSum.paidByCat.Gardening,
+          genMaint: prevSum.paidByCat["General Maintenance"],
+          totalExp: prevSum.totalPaidExp,
+          balance: prevSum.closingBalance
+        },
+        {
+          year: `FY ${currSum.label}`,
+          budget: currSum.totalBudget,
+          collected: currSum.collected,
+          insurance: currSum.paidByCat.Insurance,
+          accounting: currSum.paidByCat.Accounting,
+          gardening: currSum.paidByCat.Gardening,
+          genMaint: currSum.paidByCat["General Maintenance"],
+          totalExp: currSum.totalPaidExp,
+          balance: currSum.closingBalance
+        }
+      ];
+
+      document.getElementById("historicalYearsBody").innerHTML = archiveRows.map(r => {
+        const expTotal = (r.totalExp !== undefined) ? r.totalExp : ((r.insurance || 0) + (r.accounting || 0) + (r.gardening || 0) + (r.genMaint || 0));
+        return `
+          <tr>
+            <td><strong>${r.year}</strong></td>
+            <td class="num">${fmtGBP(r.budget)}</td>
+            <td class="num">${fmtGBP(r.collected)}</td>
+            <td class="num">${fmtGBP(r.insurance)}</td>
+            <td class="num">${fmtGBP(r.accounting)}</td>
+            <td class="num">${fmtGBP(r.gardening)}</td>
+            <td class="num">${fmtGBP(r.genMaint)}</td>
+            <td class="num"><strong>${fmtGBP(expTotal)}</strong></td>
+            <td class="num ${r.balance < 1000 ? "over-budget" : ""}"><strong>${fmtGBP(r.balance)}</strong></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderReserveAlarm(prevSum, currSum) {
+      const banner = document.getElementById("reserveAlarmBanner");
+      const textEl = document.getElementById("reserveAlarmText");
+      const alerts = [];
+      if (prevSum.closingBalance < 1000) {
+        alerts.push(`FY ${prevSum.label} Closing Balance is ${fmtGBP(prevSum.closingBalance)} (< £1,000)`);
+      }
+      if (currSum.closingBalance < 1000) {
+        alerts.push(`FY ${currSum.label} Net Cash Balance is ${fmtGBP(currSum.closingBalance)} (< £1,000)`);
+      }
+      if (alerts.length) {
+        banner.classList.add("show");
+        textEl.textContent = "Low Cash Reserve Alert: " + alerts.join(" • ");
+      } else {
+        banner.classList.remove("show");
+      }
+    }
+
+    function renderAll() {
+      const prevSum = computeYearSummary(state.prevYearKey, 0);
+      const currSum = computeYearSummary(state.currYearKey, prevSum.closingBalance);
+
+      renderYearCard("prevYearCard", prevSum, "Previous Year");
+      renderYearCard("currYearCard", currSum, "Current Year");
+      renderQuarterlyCard(prevSum, currSum);
+      renderChart(prevSum, currSum);
+      populateYearFilterOptions();
+      renderCompletedWorks();
+      renderUpcomingQueue();
+      renderHistoricalArchive(prevSum, currSum);
+      renderReserveAlarm(prevSum, currSum);
+
+      document.getElementById("meetingMeta").textContent =
+        `Source: ${state.sourceName} | Active Cycle: FY ${prevSum.label} -> FY ${currSum.label} | Generated: ${new Date().toLocaleString("en-GB")}`;
+    }
+
+    function clearAllTableFilters() {
+      for (const id of ["filterCwCategory", "filterCwType", "filterCwPaid", "filterCwYear", "filterUqCategory", "filterUqPriority", "filterUqPaid", "filterUqYear"]) {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      }
+    }
+
+    function togglePaidStatus(listType, id) {
+      const list = listType === "completed" ? state.completedWorks : state.upcomingQueue;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+      if (item.paidStatus === "Paid") {
+        item.paidStatus = "Not Paid";
+        item.paidDate = "";
+      } else {
+        item.paidStatus = "Paid";
+        if (!item.paidDate) item.paidDate = new Date().toISOString().slice(0, 10);
+      }
+      renderAll();
+      maybeAutoSave(`${item.id} marked ${item.paidStatus}`);
+    }
+
+    function deleteWorkItem(listType, id) {
+      if (listType === "completed") {
+        state.completedWorks = state.completedWorks.filter(x => x.id !== id);
+      } else {
+        state.upcomingQueue = state.upcomingQueue.filter(x => x.id !== id);
+      }
+      renderAll();
+      maybeAutoSave(`Deleted ${id}`);
+    }
+
+    function openWorkModal(mode) {
+      document.getElementById("modalMode").value = mode;
+      document.getElementById("modalEditId").value = "";
+      document.getElementById("modalTitle").textContent = mode === "completed" ? "Add Completed / Logged Work" : "Add Item to Upcoming Queue";
+      document.getElementById("fDesc").value = "";
+      document.getElementById("fCategory").value = "General Maintenance";
+      document.getElementById("fYear").value = mode === "completed" ? state.prevYearKey : state.currYearKey;
+      document.getElementById("fWorkType").value = "Planned";
+      document.getElementById("fPriority").value = "Medium";
+      document.getElementById("fCost").value = "";
+      document.getElementById("fPaidStatus").value = "Not Paid";
+      document.getElementById("fPaidDate").value = "";
+      document.getElementById("fNotes").value = "";
+
+      document.getElementById("fWorkTypeWrap").style.display = mode === "completed" ? "flex" : "none";
+      document.getElementById("fPriorityWrap").style.display = mode === "queue" ? "flex" : "none";
+      document.getElementById("workModal").classList.add("open");
+    }
+
+    function openEditWorkModal(mode, id) {
+      const list = mode === "completed" ? state.completedWorks : state.upcomingQueue;
+      const item = list.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById("modalMode").value = mode;
+      document.getElementById("modalEditId").value = item.id;
+      document.getElementById("modalTitle").textContent = `Edit ${item.id}`;
+      document.getElementById("fDesc").value = item.desc;
+      document.getElementById("fCategory").value = item.category;
+      document.getElementById("fYear").value = item.year;
+      document.getElementById("fWorkType").value = item.workType || "Planned";
+      document.getElementById("fPriority").value = item.priority || "Medium";
+      document.getElementById("fCost").value = item.cost;
+      document.getElementById("fPaidStatus").value = item.paidStatus || "Not Paid";
+      document.getElementById("fPaidDate").value = item.paidDate || "";
+      document.getElementById("fNotes").value = item.notes || "";
+
+      document.getElementById("fWorkTypeWrap").style.display = mode === "completed" ? "flex" : "none";
+      document.getElementById("fPriorityWrap").style.display = mode === "queue" ? "flex" : "none";
+      document.getElementById("workModal").classList.add("open");
+    }
+
+    function closeWorkModal() {
+      document.getElementById("workModal").classList.remove("open");
+    }
+
+    function onModalPaidChange() {
+      const st = document.getElementById("fPaidStatus").value;
+      const dtEl = document.getElementById("fPaidDate");
+      if (st === "Paid" && !dtEl.value) {
+        dtEl.value = new Date().toISOString().slice(0, 10);
+      } else if (st === "Not Paid") {
+        dtEl.value = "";
+      }
+    }
+
+    function submitWorkForm(e) {
+      e.preventDefault();
+      const mode = document.getElementById("modalMode").value;
+      const editId = document.getElementById("modalEditId").value;
+      const paidStatus = document.getElementById("fPaidStatus").value;
+      const paidDate = paidStatus === "Paid" ? (document.getElementById("fPaidDate").value || new Date().toISOString().slice(0, 10)) : "";
+
+      const payload = {
+        id: editId || (mode === "completed"
+          ? `CW-${String(state.completedWorks.length + 1).padStart(2, "0")}`
+          : `UQ-${String(state.upcomingQueue.length + 1).padStart(2, "0")}`),
+        desc: document.getElementById("fDesc").value.trim(),
+        category: normalizeCategory(document.getElementById("fCategory").value),
+        year: normalizeYearKey(document.getElementById("fYear").value),
+        workType: normalizeWorkType(document.getElementById("fWorkType").value),
+        priority: normalizePriority(document.getElementById("fPriority").value),
+        cost: Number(document.getElementById("fCost").value) || 0,
+        paidStatus,
+        paidDate,
+        notes: document.getElementById("fNotes").value.trim()
+      };
+
+      const targetList = mode === "completed" ? state.completedWorks : state.upcomingQueue;
+      if (editId) {
+        const idx = targetList.findIndex(x => x.id === editId);
+        if (idx >= 0) targetList[idx] = payload;
+      } else {
+        targetList.push(payload);
+      }
+
+      closeWorkModal();
+      renderAll();
+      maybeAutoSave(`Saved ${payload.id}`);
+    }
+
+    function openMoveModal(queueId) {
+      const item = state.upcomingQueue.find(x => x.id === queueId);
+      if (!item) return;
+      document.getElementById("mQueueId").value = item.id;
+      document.getElementById("mDesc").value = item.desc;
+      document.getElementById("mCategory").value = item.category;
+      document.getElementById("mYear").value = item.year || state.currYearKey;
+      document.getElementById("mWorkType").value = "Planned";
+      document.getElementById("mCost").value = item.cost;
+      document.getElementById("mPaidStatus").value = item.paidStatus || "Not Paid";
+      document.getElementById("mPaidDate").value = item.paidDate || "";
+      document.getElementById("mNotes").value = item.notes || "";
+      document.getElementById("moveModal").classList.add("open");
+    }
+
+    function closeMoveModal() {
+      document.getElementById("moveModal").classList.remove("open");
+    }
+
+    function submitMoveForm(e) {
+      e.preventDefault();
+      const qId = document.getElementById("mQueueId").value;
+      const paidStatus = document.getElementById("mPaidStatus").value;
+      const paidDate = paidStatus === "Paid" ? (document.getElementById("mPaidDate").value || new Date().toISOString().slice(0, 10)) : "";
+
+      const newCw = {
+        id: `CW-${String(state.completedWorks.length + 1).padStart(2, "0")}`,
+        desc: document.getElementById("mDesc").value.trim(),
+        category: normalizeCategory(document.getElementById("mCategory").value),
+        year: normalizeYearKey(document.getElementById("mYear").value),
+        workType: normalizeWorkType(document.getElementById("mWorkType").value),
+        cost: Number(document.getElementById("mCost").value) || 0,
+        paidStatus,
+        paidDate,
+        notes: document.getElementById("mNotes").value.trim()
+      };
+
+      state.completedWorks.push(newCw);
+      state.upcomingQueue = state.upcomingQueue.filter(x => x.id !== qId);
+
+      closeMoveModal();
+      renderAll();
+      maybeAutoSave(`Moved ${qId} to ${newCw.id}`);
+    }
+
+    function parseWorkSheet(ws, kind) {
+      if (!ws) return [];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+      if (!rows.length) return [];
+
+      let headerRowIdx = -1;
+      for (let r = 0; r < Math.min(rows.length, 15); r++) {
+        const line = (rows[r] || []).map(c => String(c || "").trim().toLowerCase());
+        const hasId = line.some(h => h === "id" || h === "work id" || h === "queue id" || h.endsWith(" id"));
+        const hasDesc = line.some(h => h.includes("description") || h.includes("item"));
+        if (hasId && hasDesc) {
+          headerRowIdx = r;
+          break;
+        }
+      }
+
+      const headers = headerRowIdx >= 0
+        ? (rows[headerRowIdx] || []).map(h => String(h || "").trim().toLowerCase())
+        : [];
+
+      const findCol = (predicates, fallbackIdx) => {
+        for (let c = 0; c < headers.length; c++) {
+          if (predicates.some(p => headers[c].includes(p))) return c;
+        }
+        return fallbackIdx;
+      };
+
+      const colId = findCol(["work id", "queue id", " id", "id"], 0);
+      const colDesc = findCol(["description", "work item", "planned work", "item"], 1);
+      const colCat = findCol(["category", "area"], 2);
+      const colYear = findCol(["financial year", "target year", "year"], kind === "completed" ? 3 : 4);
+      const colType = findCol(["work type", "type"], 4);
+      const colPrio = findCol(["priority"], 3);
+      const colCost = findCol(["quoted cost", "cost (£)", "actual cost", "cost", "amount"], 5);
+      const colPaid = findCol(["paid status", "status"], 6);
+      const colDate = findCol(["paid date", "date"], 7);
+      const colNotes = findCol(["notes", "contractor"], 8);
+
+      const startRow = headerRowIdx >= 0 ? headerRowIdx + 1 : 1;
+      const items = [];
+
+      for (let r = startRow; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || !row.some(v => v !== null && v !== undefined && String(v).trim() !== "")) continue;
+
+        const rawId = row[colId] !== null && row[colId] !== undefined ? String(row[colId]).trim() : "";
+        const rawDesc = row[colDesc] !== null && row[colDesc] !== undefined ? String(row[colDesc]).trim() : "";
+
+        const upperId = rawId.toUpperCase();
+        const lowerDesc = rawDesc.toLowerCase();
+        if (!rawDesc) continue;
+        if (upperId === "TOTAL" || upperId === "PAID TOTAL" || upperId === "UNPAID") continue;
+        if (lowerDesc.startsWith("total ") || lowerDesc.startsWith("reconciliation") || lowerDesc.includes("completed works") || lowerDesc.includes("queued works")) continue;
+
+        const costNum = Number(String(row[colCost] ?? 0).replace(/[£,\s]/g, ""));
+        const paidStatus = normalizePaidStatus(row[colPaid]);
+        const paidDate = paidStatus === "Paid" ? formatDateVal(row[colDate]) : "";
+
+        const base = {
+          id: rawId || `${kind === "completed" ? "CW" : "UQ"}-${items.length + 1}`,
+          desc: rawDesc,
+          category: normalizeCategory(row[colCat]),
+          year: normalizeYearKey(row[colYear] || "2026/27"),
+          cost: isNaN(costNum) ? 0 : costNum,
+          paidStatus,
+          paidDate,
+          notes: row[colNotes] !== null && row[colNotes] !== undefined ? String(row[colNotes]).trim() : ""
+        };
+
+        if (kind === "completed") {
+          base.workType = normalizeWorkType(row[colType]);
+        } else {
+          base.priority = normalizePriority(row[colPrio]);
+        }
+        items.push(base);
+      }
+      return items;
+    }
+
+    function parseFySheet(ws, yearKey, roleDefault) {
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+      const budgets = { Insurance: 9000, Accounting: 6000, Gardening: 8000, "General Maintenance": 24000 };
+      let cashCollected = 0;
+      let explicitRollover = null;
+      const quarters = [
+        { q: "Q1 (Apr–Jun)", twoBed: 0, threeBed: 0 },
+        { q: "Q2 (Jul–Sep)", twoBed: 0, threeBed: 0 },
+        { q: "Q3 (Oct–Dec)", twoBed: 0, threeBed: 0 },
+        { q: "Q4 (Jan–Mar)", twoBed: 0, threeBed: 0 }
+      ];
+
+      let qSum = 0;
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r] || [];
+        const label = String(row[0] || "").trim().toLowerCase();
+        const numB = Number(String(row[1] ?? "").replace(/[£,\s]/g, ""));
+        const numC = Number(String(row[2] ?? "").replace(/[£,\s]/g, ""));
+
+        if (label.includes("cash collected")) {
+          if (!isNaN(numB) && row[1] !== null && row[1] !== "") cashCollected = numB;
+          else if (!isNaN(numC) && row[2] !== null && row[2] !== "") cashCollected = numC;
+        }
+        if (label.includes("brought-forward") || label.includes("opening / rolled-in")) {
+          if (!isNaN(numB) && row[1] !== null && row[1] !== "") explicitRollover = numB;
+        }
+
+        for (const cat of CATEGORIES) {
+          if (label === cat.toLowerCase()) {
+            if (!isNaN(numB) && row[1] !== null && row[1] !== "") budgets[cat] = numB;
+          }
+        }
+
+        for (let qIdx = 0; qIdx < 4; qIdx++) {
+          if (label.startsWith(`q${qIdx + 1}`)) {
+            const b2 = isNaN(numB) ? 0 : numB;
+            const b3 = isNaN(numC) ? 0 : numC;
+            quarters[qIdx].twoBed = b2;
+            quarters[qIdx].threeBed = b3;
+            qSum += (b2 + b3);
+          }
+        }
+      }
+
+      if (cashCollected === 0 && qSum > 0) {
+        cashCollected = qSum;
+      }
+
+      return {
+        label: yearKey,
+        period: yearKey === "2026/27" ? "1 Apr 2026 – 31 Mar 2027" : (yearKey === "2027/28" ? "1 Apr 2027 – 31 Mar 2028" : ""),
+        role: roleDefault,
+        cashCollected,
+        priorRollover: explicitRollover,
+        budgets,
+        quarters
+      };
+    }
+
+    function applyWorkbookBuffer(arrayBuffer, fileName) {
+      if (typeof XLSX === "undefined") {
+        showToast("XLSX library not available in this browser context.");
+        return;
+      }
+      const wb = XLSX.read(arrayBuffer, { type: "array", cellDates: true });
+      const nextState = getDefaultState();
+      nextState.sourceName = fileName || "Uploaded Workbook.xlsx";
+
+      const fySheetNames = wb.SheetNames.filter(n => /^FY[\s_-]*\d{4}[\s_/-]+\d{2,4}$/i.test(n.trim()));
+      const parsedYears = {};
+      for (const sName of fySheetNames) {
+        const yKey = normalizeYearKey(sName);
+        parsedYears[yKey] = parseFySheet(wb.Sheets[sName], yKey, "");
+      }
+
+      if (Object.keys(parsedYears).length > 0) {
+        nextState.years = parsedYears;
+        const keys = Object.keys(parsedYears).sort();
+        if (keys.length >= 2) {
+          nextState.prevYearKey = keys[keys.length - 2];
+          nextState.currYearKey = keys[keys.length - 1];
+        } else {
+          nextState.prevYearKey = keys[0];
+          nextState.currYearKey = keys[0];
+        }
+        nextState.years[nextState.prevYearKey].role = "Previous Year";
+        if (nextState.currYearKey !== nextState.prevYearKey) {
+          nextState.years[nextState.currYearKey].role = "Current Year";
+        }
+      }
+
+      if (wb.Sheets["Completed_Works"]) {
+        nextState.completedWorks = parseWorkSheet(wb.Sheets["Completed_Works"], "completed");
+      }
+      if (wb.Sheets["Upcoming_Queue"]) {
+        nextState.upcomingQueue = parseWorkSheet(wb.Sheets["Upcoming_Queue"], "queue");
+      }
+
+      if (wb.Sheets["Historical_Years"]) {
+        const hRows = XLSX.utils.sheet_to_json(wb.Sheets["Historical_Years"], { header: 1, raw: true, defval: null });
+        const archive = [];
+        for (let r = 0; r < hRows.length; r++) {
+          const row = hRows[r] || [];
+          const yStr = String(row[0] || "").trim();
+          if (/^FY\s*\d{4}\/\d{2}/i.test(yStr)) {
+            const norm = normalizeYearKey(yStr);
+            if (norm !== nextState.prevYearKey && norm !== nextState.currYearKey) {
+              const num = idx => Number(String(row[idx] ?? 0).replace(/[£,\s]/g, "")) || 0;
+              archive.push({
+                year: yStr,
+                budget: num(1),
+                collected: num(2),
+                insurance: num(3),
+                accounting: num(4),
+                gardening: num(5),
+                genMaint: num(6),
+                totalExp: num(7),
+                balance: num(8)
+              });
+            }
+          }
+        }
+        if (archive.length) nextState.historicalArchive = archive;
+      }
+
+      state = nextState;
+      clearAllTableFilters();
+      renderAll();
+
+      document.getElementById("fileLinkBadge").textContent = fileHandle ? `Linked: ${fileName}` : `Loaded: ${fileName}`;
+      document.getElementById("fileLinkBadge").className = "pill green";
+      document.getElementById("syncSummaryText").textContent =
+        `${state.completedWorks.length} completed works & ${state.upcomingQueue.length} queue items loaded from ${fileName}.`;
+      showToast(`Loaded ${fileName}`);
+    }
+
+    async function openSpreadsheetFile() {
+      if (window.showOpenFilePicker) {
+        try {
+          const [handle] = await window.showOpenFilePicker({
+            types: [{ description: "Excel Workbook", accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }]
+          });
+          fileHandle = handle;
+          const file = await handle.getFile();
+          const buf = await file.arrayBuffer();
+          applyWorkbookBuffer(buf, file.name);
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
+      }
+      document.getElementById("xlsxUpload").click();
+    }
+
+    function handleFileUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      fileHandle = null;
+      const reader = new FileReader();
+      reader.onload = e => {
+        applyWorkbookBuffer(e.target.result, file.name);
+        event.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function onDragOver(e) {
+      e.preventDefault();
+      document.getElementById("dropZone").classList.add("dragover");
+    }
+
+    function onDragLeave(e) {
+      e.preventDefault();
+      document.getElementById("dropZone").classList.remove("dragover");
+    }
+
+    async function onDropFile(e) {
+      e.preventDefault();
+      document.getElementById("dropZone").classList.remove("dragover");
+      const item = e.dataTransfer && e.dataTransfer.items && e.dataTransfer.items[0];
+      if (item && item.getAsFileSystemHandle) {
+        try {
+          const handle = await item.getAsFileSystemHandle();
+          if (handle && handle.kind === "file") {
+            fileHandle = handle;
+            const f = await handle.getFile();
+            applyWorkbookBuffer(await f.arrayBuffer(), f.name);
+            return;
+          }
+        } catch (_) {}
+      }
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (file) {
+        fileHandle = null;
+        applyWorkbookBuffer(await file.arrayBuffer(), file.name);
+      }
+    }
+
+    function toggleAutoSave(e) {
+      autoSaveEnabled = !!e.target.checked;
+      if (autoSaveEnabled && !fileHandle) {
+        showToast("Tip: Use 'Open Spreadsheet (.xlsx)' first to link a local file for auto-save.");
+      } else if (autoSaveEnabled) {
+        showToast("Auto-save enabled for linked file.");
+      }
+    }
+
+    function buildUpdatedWorkbookBuffer() {
+      const wb = XLSX.utils.book_new();
+      const prevSum = computeYearSummary(state.prevYearKey, 0);
+      const currSum = computeYearSummary(state.currYearKey, prevSum.closingBalance);
+
+      const readmeAoa = [
+        ["CLOSE MAINTENANCE & AGM TREASURY WORKBOOK — HANDOVER GUIDE"],
+        ["April–April Financial Year | March AGM Reporting | Only 'Paid' items consolidate into Category Expenditure"],
+        [],
+        ["Rule", "Description"],
+        ["Financial Year", "Runs 1 April to 31 March; AGM is held in March."],
+        ["Paid Consolidation", "Only items with Paid Status = 'Paid' consolidate into Insurance, Accounting, Gardening, and General Maintenance expenditure."],
+        ["Rollover", "FY 2026/27 closing cash balance rolls forward into FY 2027/28 net balance."],
+        ["Reserve Alarm", "Low cash reserve warning triggers below £1,000."]
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(readmeAoa), "README_Instructions");
+
+      for (const [yKey, sumObj, priorCellRef] of [
+        [state.prevYearKey, prevSum, null],
+        [state.currYearKey, currSum, `=FY_${state.prevYearKey.replace("/", "_")}!B17`]
+      ]) {
+        const fyTabName = `FY_${yKey.replace("/", "_")}`;
+        const aoa = [
+          [`FINANCIAL YEAR ${sumObj.label} (${sumObj.period || "AGM Cycle"})`],
+          ["Only 'Paid' items consolidate into Category Expenditure"],
+          [],
+          ["1. BUDGET, CASH COLLECTED & CONSOLIDATED PAID EXPENDITURE"],
+          ["Expense / Funding Area", "Planned Budget (£)", "Paid Expenditure (£)", "Budget Variance (£)", "Status vs Budget", "Consolidation Rule"],
+          ["Cash Collected from Residents (Annual Inflow)", sumObj.collected, { f: "B6" }, { f: "C6-B6" }, { f: '=IF(C6<B6,"Under Target","On Target")' }, "Annual collected inflow"],
+          ...CATEGORIES.map((cat, idx) => {
+            const r = 7 + idx;
+            return [
+              cat,
+              sumObj.budgets[cat],
+              { f: `=SUMIFS(Completed_Works!$F$6:$F$200,Completed_Works!$D$6:$D$200,"${sumObj.label}",Completed_Works!$C$6:$C$200,A${r},Completed_Works!$G$6:$G$200,"Paid")+SUMIFS(Upcoming_Queue!$F$6:$F$200,Upcoming_Queue!$E$6:$E$200,"${sumObj.label}",Upcoming_Queue!$C$6:$C$200,A${r},Upcoming_Queue!$G$6:$G$200,"Paid")` },
+              { f: `=B${r}-C${r}` },
+              { f: `=IF(C${r}>B${r},"OVER BUDGET","Within Budget")` },
+              `Paid ${cat} items in ${sumObj.label}`
+            ];
+          }),
+          ["Total Annual Budget / Total Paid Expenditure", { f: "=SUM(B7:B10)" }, { f: "=SUM(C7:C10)" }, { f: "=B11-C11" }, { f: '=IF(C11>B11,"OVER BUDGET","Within Budget")' }, "Sum of Paid categories"],
+          [],
+          ["2. CASH BALANCE & YEAR-END ROLLOVER"],
+          ["Balance Component", "Amount (£)", "Reserve Alert (< £1,000)", "Formula Basis", "AGM Status", "Notes"],
+          ["In-Year Cash Flow (Collected - Paid Expenditure)", { f: "=C6-C11" }, { f: '=IF(B15<1000,"LOW BALANCE (< £1,000)","Healthy")' }, "Cash Collected minus Paid Expenditure", { f: '=IF(B15<0,"Deficit","Surplus")' }, "Unpaid items excluded until Paid"],
+          ["Brought-Forward Balance from Prior Year", priorCellRef ? { f: priorCellRef } : (Number(state.years[yKey]?.priorRollover) || 0), { f: '=IF(B16<1000,"LOW BALANCE (< £1,000)","Healthy")' }, "Prior year closing balance rollover", "Carried Forward", "Rolled from prior year"],
+          ["Closing / Net Cash Balance", { f: "=B15+B16" }, { f: '=IF(B17<1000,"ALARM: < £1,000","OK (>= £1,000)")' }, "In-Year Cash Flow + Brought-Forward Balance", sumObj.role || "AGM", "Net cash position"],
+          [],
+          ["3. QUARTERLY RESIDENT COLLECTIONS (2-BED VS 3-BED HOMES)"],
+          ["Quarter (April–March Cycle)", "2-Bed Homes Collected (£)", "3-Bed Homes Collected (£)", "Quarter Total (£)", "Share of Cash Collected", "Collection Notes"],
+          ...(sumObj.quarters || []).map((q, idx) => {
+            const r = 21 + idx;
+            return [q.q, Number(q.twoBed) || 0, Number(q.threeBed) || 0, { f: `=B${r}+C${r}` }, { f: `=IF($D$25=0,0,D${r}/$D$25)` }, "Quarterly billing"];
+          }),
+          ["Total Quarterly Collections", { f: "=SUM(B21:B24)" }, { f: "=SUM(C21:C24)" }, { f: "=SUM(D21:D24)" }, { f: "=IF($D$25=0,0,SUM(E21:E24))" }, "2-bed + 3-bed quarterly total"]
+        ];
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), fyTabName);
+      }
+
+      const cwAoa = [
+        ["COMPLETED WORKS & GRANULAR EXPENSE LEDGER"],
+        ["Only 'Paid' items consolidate into Category Expenditure"],
+        [],
+        ["COMPLETED WORKS & RECURRING / WEEKLY SERVICE ITEMS"],
+        ["Work ID", "Work Item Description", "Category", "Financial Year", "Work Type", "Cost (£)", "Paid Status", "Paid Date", "Contractor / Notes"],
+        ...state.completedWorks.map(x => [x.id, x.desc, x.category, x.year, x.workType, Number(x.cost) || 0, x.paidStatus, x.paidDate || "", x.notes || ""])
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cwAoa), "Completed_Works");
+
+      const uqAoa = [
+        ["UPCOMING WORKS PRIORITY QUEUE"],
+        ["Default status is 'Not Paid'; marking 'Paid' consolidates into Expenditure"],
+        [],
+        ["QUEUED WORKS BY PRIORITY & CATEGORY"],
+        ["Queue ID", "Planned Work Item", "Category", "Priority", "Target Year", "Quoted Cost (£)", "Paid Status", "Paid Date", "Status / Contractor Notes"],
+        ...state.upcomingQueue.map(x => [x.id, x.desc, x.category, x.priority, x.year, Number(x.cost) || 0, x.paidStatus, x.paidDate || "", x.notes || ""])
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(uqAoa), "Upcoming_Queue");
+
+      const histAoa = [
+        ["HISTORICAL FINANCIAL YEARS ARCHIVE"],
+        ["Prior financial years alongside 2026/27 and 2027/28"],
+        [],
+        ["MULTI-YEAR ARCHIVE"],
+        ["Financial Year", "Budget Planned (£)", "Cash Collected (£)", "Insurance (£)", "Accounting (£)", "Gardening (£)", "General Maint. (£)", "Total Paid Exp. (£)", "Closing / Net Balance (£)"],
+        ...state.historicalArchive.map(h => [h.year, h.budget, h.collected, h.insurance, h.accounting, h.gardening, h.genMaint, (h.insurance||0)+(h.accounting||0)+(h.gardening||0)+(h.genMaint||0), h.balance]),
+        [`FY ${prevSum.label}`, prevSum.totalBudget, prevSum.collected, prevSum.paidByCat.Insurance, prevSum.paidByCat.Accounting, prevSum.paidByCat.Gardening, prevSum.paidByCat["General Maintenance"], prevSum.totalPaidExp, prevSum.closingBalance],
+        [`FY ${currSum.label}`, currSum.totalBudget, currSum.collected, currSum.paidByCat.Insurance, currSum.paidByCat.Accounting, currSum.paidByCat.Gardening, currSum.paidByCat["General Maintenance"], currSum.totalPaidExp, currSum.closingBalance]
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(histAoa), "Historical_Years");
+
+      return XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    }
+
+    async function saveDirectlyToFile() {
+      if (typeof XLSX === "undefined") {
+        showToast("XLSX library unavailable.");
+        return;
+      }
+      const buf = buildUpdatedWorkbookBuffer();
+      if (fileHandle && fileHandle.createWritable) {
+        try {
+          const writable = await fileHandle.createWritable();
+          await writable.write(new Uint8Array(buf));
+          await writable.close();
+          showToast(`Saved directly to ${fileHandle.name}`);
+          return;
+        } catch (err) {
+          console.error(err);
+        }
+      }
+      downloadWorkbookCopy();
+    }
+
+    function downloadWorkbookCopy() {
+      if (typeof XLSX === "undefined") {
+        showToast("XLSX library unavailable.");
+        return;
+      }
+      const buf = buildUpdatedWorkbookBuffer();
+      const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Close_Maintenance_AGM_Treasury_Updated.xlsx";
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Downloaded updated spreadsheet copy");
+    }
+
+    function maybeAutoSave(reason) {
+      if (autoSaveEnabled && fileHandle) {
+        saveDirectlyToFile();
+      } else {
+        showToast(reason);
+      }
+    }
+
+    function resetToDefaultData() {
+      fileHandle = null;
+      autoSaveEnabled = false;
+      document.getElementById("autoSaveToggle").checked = false;
+      document.getElementById("fileLinkBadge").textContent = "Default Sample Data";
+      document.getElementById("fileLinkBadge").className = "pill slate";
+      document.getElementById("syncSummaryText").textContent = "Drag & drop an .xlsx file here or open/upload your workbook to sync all figures, completed works, and queue items.";
+      state = getDefaultState();
+      clearAllTableFilters();
+      renderAll();
+      showToast("Reset to default sample data");
+    }
+
+    async function downloadMeetingPDF() {
+      document.body.classList.add("pdf-export");
+      const element = document.getElementById("reportRoot");
+      if (typeof html2pdf !== "undefined") {
+        try {
+          await html2pdf().set({
+            margin: [8, 8, 8, 8],
+            filename: "Close_AGM_Treasury_Meeting_Handout.pdf",
+            image: { type: "jpeg", quality: 0.96 },
+            html2canvas: { scale: 2, useCORS: true, logging: false },
+            jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+          }).from(element).save();
+          showToast("Downloaded AGM Meeting PDF");
+          document.body.classList.remove("pdf-export");
+          return;
+        } catch (_) {}
+      }
+      window.print();
+      document.body.classList.remove("pdf-export");
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
